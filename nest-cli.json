@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "apps/diacon-api/src",
+  "compilerOptions": {
+    "deleteOutDir": true,
+    "tsConfigPath": "apps/diacon-api/tsconfig.app.json"
+  },
+  "monorepo": true,
+  "root": "apps/diacon-api",
+  "projects": {
+    "diacon-api": {
+      "type": "application",
+      "root": "apps/diacon-api",
+      "entryFile": "main",
+      "sourceRoot": "apps/diacon-api/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/diacon-api/tsconfig.app.json"
+      }
+    },
+    "diacon-batch": {
+      "type": "application",
+      "root": "apps/diacon-batch",
+      "entryFile": "main",
+      "sourceRoot": "apps/diacon-batch/src",
+      "compilerOptions": {
+        "webpack": true,
+        "tsConfigPath": "apps/diacon-batch/tsconfig.app.json"
+      }
+    }
+  }
+}
