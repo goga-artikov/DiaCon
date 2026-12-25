@@ -112,6 +112,11 @@ export class MemberService {
 		return targetMember;
 	}
 
+	public async findActiveDoctor(memberId: ObjectId): Promise<Member | null> {
+		const search: T = { _id: memberId, memberType: MemberType.DOCTOR, memberStatus: MemberStatus.ACTIVE };
+		return await this.memberModel.findOne(search).lean<Member>().exec();
+	}
+
 	private async checkSubscription(followerId: ObjectId, followingId: ObjectId): Promise<MeFollowed[]> {
 		const result = await this.followModel.findOne({ followingId: followingId, followerId: followerId }).exec();
 		return result ? [{ followerId: followerId, followingId: followingId, myFollowing: true }] : [];

@@ -24,6 +24,13 @@ export enum Message {
 	RATING_REQUIRED = 'Rating from 1 to 5 is required for a clinic review!',
 	RATING_ONLY_FOR_CLINIC = 'Rating is allowed only for a clinic review!',
 	ALREADY_REVIEWED = 'You have already reviewed this clinic!',
+
+	NO_HEALTH_PROFILE = 'Health profile is not found, please create it first!',
+	PROFILE_EXISTS = 'Health profile already exists!',
+	NO_DOCTOR = 'No active doctor with that id!',
+	NOT_YOUR_PATIENT = 'This member is not your patient!',
+	WRONG_GLUCOSE_TARGET = 'Minimum target must be lower than maximum target!',
+	FUTURE_MEASURE_DATE = 'Measured date cannot be in the future!',
 }
 
 export enum Direction {

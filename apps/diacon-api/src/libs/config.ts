@@ -1,5 +1,6 @@
 import { ObjectId } from 'bson';
 import { ClinicStatus } from './enums/clinic.enum';
+import { Direction } from './enums/common.enum';
 import { T } from './types/common';
 
 export const availableDoctorSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews', 'memberRank'];
@@ -16,6 +17,11 @@ export const availableClinicSorts = [
 ];
 export const availableBoardArticleSorts = ['createdAt', 'updatedAt', 'articleLikes', 'articleViews'];
 export const availableCommentSorts = ['createdAt', 'updatedAt'];
+
+export const appUtcOffset = '+05:00';
+export const availableGlucosePeriods = [7, 14, 30, 90];
+export const glucoseLimit = { min: 1, max: 35 };
+export const defaultGlucoseTarget = { min: 3.9, max: 10 };
 
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
@@ -124,6 +130,16 @@ export const lookupFollowerData = {
 		localField: 'followerId',
 		foreignField: '_id',
 		as: 'followerData',
+	},
+};
+
+export const lookupLastGlucoseLog = {
+	$lookup: {
+		from: 'glucoseLogs',
+		localField: 'memberId',
+		foreignField: 'memberId',
+		pipeline: [{ $sort: { measuredAt: Direction.DESC } }, { $limit: 1 }],
+		as: 'lastGlucoseLog',
 	},
 };
 

@@ -193,13 +193,13 @@ Table members [headercolor: #2980B9] {
   updatedAt datetime
 }
 
-Table healthProfiles [headercolor: #27AE60] {
+Table healthProfiles [headercolor: #2980B9] {
   _id objectId [pk]
   memberId objectId [unique, not null, note: 'bemor, 1 ga 1']
   doctorId objectId [note: 'bemor tanlagan shifokor. Kundalikni faqat shu shifokor ko`radi']
   diabetesType DiabetesType [not null]
-  glucoseTargetMin float [not null, note: 'mmol/L']
-  glucoseTargetMax float [not null, note: 'mmol/L']
+  glucoseTargetMin float [default: 3.9, note: 'mmol/L, faqat shifokor o`zgartiradi']
+  glucoseTargetMax float [default: 10, note: 'mmol/L, faqat shifokor o`zgartiradi']
   createdAt datetime
   updatedAt datetime
 
@@ -212,7 +212,7 @@ Table healthProfiles [headercolor: #27AE60] {
 
 // ==================== QAND VA OVQAT ====================
 
-Table glucoseLogs [headercolor: #27AE60] {
+Table glucoseLogs [headercolor: #2980B9] {
   _id objectId [pk]
   memberId objectId [not null]
   glucoseValue float [not null, note: 'mmol/L']
