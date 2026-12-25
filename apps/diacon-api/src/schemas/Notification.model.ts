@@ -30,9 +30,12 @@ const NotificationSchema = new Schema(
 			type: String,
 		},
 
+		notificationRefId: {
+			type: Schema.Types.ObjectId,
+		},
+
 		authorId: {
 			type: Schema.Types.ObjectId,
-			required: true,
 			ref: 'Member',
 		},
 
@@ -41,18 +44,10 @@ const NotificationSchema = new Schema(
 			required: true,
 			ref: 'Member',
 		},
-
-		propertyId: {
-			type: Schema.Types.ObjectId,
-			ref: 'Property',
-		},
-
-		articleId: {
-			type: Schema.Types.ObjectId,
-			ref: 'BoardArticle',
-		},
 	},
 	{ timestamps: true, collection: 'notifications' },
 );
+
+NotificationSchema.index({ receiverId: 1, notificationStatus: 1 });
 
 export default NotificationSchema;

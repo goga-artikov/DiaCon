@@ -1,25 +1,26 @@
 import { ObjectId } from 'bson';
+import { ClinicStatus } from './enums/clinic.enum';
 import { T } from './types/common';
 
-export const availableAgentSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews', 'memberRank'];
+export const availableDoctorSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews', 'memberRank'];
 export const availableMemberSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews'];
 
-export const availableOptions = ['propertyBarter', 'propertyRent'];
-export const availablePropertySorts = [
+export const availableClinicSorts = [
 	'createdAt',
 	'updatedAt',
-	'propertyLikes',
-	'propertyViews',
-	'propertyRank',
-	'propertyPrice',
+	'clinicLikes',
+	'clinicViews',
+	'clinicRating',
+	'clinicRank',
+	'clinicPrice',
 ];
 export const availableBoardArticleSorts = ['createdAt', 'updatedAt', 'articleLikes', 'articleViews'];
 export const availableCommentSorts = ['createdAt', 'updatedAt'];
 
-// IMAGE CONFIGURATION (config.js)
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
 
+export const availableUploadTargets = ['member', 'article', 'clinic'];
 export const validMimeTypes = ['image/png', 'image/jpg', 'image/jpeg'];
 export const getSerialForImage = (filename: string) => {
 	const ext = path.parse(filename).ext;
@@ -30,57 +31,42 @@ export const shapeIntoMongoObjectId = (target: any) => {
 	return typeof target === 'string' ? new ObjectId(target) : target;
 };
 
-// LOOKUP AUTH MEMBER LIKED — RO'YXATDAGI har bir narsa uchun: "MEN shunga like bosganmanmi?"
-// getProperty'da bitta uy bor edi → checkLikeExistence yetardi.
-// getProperties'da 10 ta uy bor → har biriga alohida so'rov yubormaslik uchun shu lookup bitta so'rovda hammasini tekshiradi.
-//   memberId    — MEN (tokendan)
-//   targetRefId — tekshirilayotgan narsaning id'si QAYSI maydonda turibdi ('$_id' — standart: uy, maqola, agentning o'z id'si)
 export const lookupAuthMemberLiked = (memberId: T, targetRefId: string = '$_id') => {
 	return {
 		$lookup: {
-			from: 'likes', // qaysi kolleksiyadan qidiramiz
-			// let — tashqaridagi qiymatlarni pipeline ichiga olib kiradigan o'zgaruvchilar.
-			// Pipeline ichida ular $$ bilan o'qiladi: $$localMemberId
+			from: 'likes',
 			let: {
-				localLikeRefId: targetRefId, // masalan: shu uyning _id si
-				localMemberId: memberId, // men
-				localMyFavorite: true, // natijaga qo'yiladigan tayyor "true"
+				localLikeRefId: targetRefId,
+				localMemberId: memberId,
+				localMyFavorite: true,
 			},
 			pipeline: [
 				{
 					$match: {
-						// $expr — $match ichida o'zgaruvchi ($$) bilan solishtirishga ruxsat beradi
 						$expr: {
-							$and: [
-								// $likeRefId — likes'dagi maydon (bitta $), $$localLikeRefId — let'dagi o'zgaruvchi (ikkita $)
-								{ $eq: ['$likeRefId', '$$localLikeRefId'] }, // like SHU narsaga bosilganmi?
-								{ $eq: ['$memberId', '$$localMemberId'] }, // like'ni MEN bosganmanmi?
-							],
+							$and: [{ $eq: ['$likeRefId', '$$localLikeRefId'] }, { $eq: ['$memberId', '$$localMemberId'] }],
 						},
 					},
 				},
 				{
-					// faqat MeLiked DTO'dagi 3 ta maydonni qoldiramiz (1 — ol, 0 — olma)
 					$project: {
 						_id: 0,
 						memberId: 1,
 						likeRefId: 1,
-						myFavorite: '$$localMyFavorite', // bazada yo'q maydon — o'zimiz qo'shamiz: true
+						myFavorite: '$$localMyFavorite',
 					},
 				},
 			],
-			as: 'meLiked', // bosgan bo'lsam [{..., myFavorite: true}], bosmagan bo'lsam []
+			as: 'meLiked',
 		},
 	};
 };
 
 interface LookupAuthFollowed {
-	followerId: T; // MEN (tokendan)
-	followingId: string; // ro'yxatdagi odamning id'si qaysi maydonda: '$followingId' yoki '$followerId'
+	followerId: T;
+	followingId: string;
 }
 
-// LOOKUP AUTH MEMBER FOLLOWED — ro'yxatdagi har bir odam uchun: "MEN shu odamni kuzatyapmanmi?"
-// Tuzilishi yuqoridagi lookupAuthMemberLiked bilan bir xil, faqat likes o'rniga follows
 export const lookupAuthMemberFollowed = (input: LookupAuthFollowed) => {
 	const { followerId, followingId } = input;
 
@@ -88,18 +74,15 @@ export const lookupAuthMemberFollowed = (input: LookupAuthFollowed) => {
 		$lookup: {
 			from: 'follows',
 			let: {
-				localFollowerId: followerId, // men
-				localFollowingId: followingId, // ro'yxatdagi odam
+				localFollowerId: followerId,
+				localFollowingId: followingId,
 				localMyFavorite: true,
 			},
 			pipeline: [
 				{
 					$match: {
 						$expr: {
-							$and: [
-								{ $eq: ['$followerId', '$$localFollowerId'] }, // kuzatayotgan — MENmi?
-								{ $eq: ['$followingId', '$$localFollowingId'] }, // kuzatilayotgan — SHU odammi?
-							],
+							$and: [{ $eq: ['$followerId', '$$localFollowerId'] }, { $eq: ['$followingId', '$$localFollowingId'] }],
 						},
 					},
 				},
@@ -112,7 +95,7 @@ export const lookupAuthMemberFollowed = (input: LookupAuthFollowed) => {
 					},
 				},
 			],
-			as: 'meFollowed', // kuzatayotgan bo'lsam [{..., myFollowing: true}], aks holda []
+			as: 'meFollowed',
 		},
 	};
 };
@@ -126,8 +109,6 @@ export const lookupMember = {
 	},
 };
 
-// getMemberFollowings uchun: follow hujjatidagi followingId bo'yicha members'dan
-// kuzatilayotgan odamning profilini topib, followingData ga qo'yadi
 export const lookupFollowingData = {
 	$lookup: {
 		from: 'members',
@@ -137,7 +118,6 @@ export const lookupFollowingData = {
 	},
 };
 
-// getMemberFollowers uchun: followerId bo'yicha obunachining profilini topib, followerData ga qo'yadi
 export const lookupFollowerData = {
 	$lookup: {
 		from: 'members',
@@ -147,23 +127,12 @@ export const lookupFollowerData = {
 	},
 };
 
-// getFavorites uchun: uy allaqachon favoriteProperty ichida turibdi,
-// shuning uchun egasining id'sini ham, natijani ham NUQTA orqali o'sha uyning ichidan olamiz/qo'yamiz
-export const lookupFavorite = {
+export const lookupClinic = {
 	$lookup: {
-		from: 'members',
-		localField: 'favoriteProperty.memberId', // uyning egasi (agent)
+		from: 'clinics',
+		localField: 'clinicId',
 		foreignField: '_id',
-		as: 'favoriteProperty.memberData', // agent profili uyning ICHIGA qo'yiladi
-	},
-};
-
-// getVisited uchun: xuddi shunday, faqat uy visitedProperty ichida
-export const lookupVisited = {
-	$lookup: {
-		from: 'members',
-		localField: 'visitedProperty.memberId',
-		foreignField: '_id',
-		as: 'visitedProperty.memberData',
+		pipeline: [{ $match: { clinicStatus: ClinicStatus.ACTIVE } }],
+		as: 'clinicData',
 	},
 };

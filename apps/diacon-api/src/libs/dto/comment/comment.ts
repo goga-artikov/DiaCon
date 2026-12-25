@@ -17,6 +17,9 @@ export class Comment {
 	@Field(() => String)
 	commentContent: string;
 
+	@Field(() => Int, { nullable: true })
+	commentRating?: number;
+
 	@Field(() => String)
 	commentRefId: ObjectId;
 

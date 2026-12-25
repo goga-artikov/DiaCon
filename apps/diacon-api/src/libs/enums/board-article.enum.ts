@@ -4,7 +4,7 @@ export enum BoardArticleCategory {
 	FREE = 'FREE',
 	RECOMMEND = 'RECOMMEND',
 	NEWS = 'NEWS',
-	HUMOR = 'HUMOR',
+	RECIPE = 'RECIPE',
 }
 registerEnumType(BoardArticleCategory, {
 	name: 'BoardArticleCategory',

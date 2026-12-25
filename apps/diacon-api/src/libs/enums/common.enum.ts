@@ -19,6 +19,11 @@ export enum Message {
 	NOT_ALLOWED_REQUEST = 'Not Allowed Request!',
 	PROVIDE_ALLOWED_FORMAT = 'Please provide jpg, jpeg or png images!',
 	SELF_SUBSCRIPTION_DENIED = 'Self subscription is denied!',
+
+	CLINIC_ONLY_FOR_DOCTOR = 'Only a doctor can be assigned to a clinic!',
+	RATING_REQUIRED = 'Rating from 1 to 5 is required for a clinic review!',
+	RATING_ONLY_FOR_CLINIC = 'Rating is allowed only for a clinic review!',
+	ALREADY_REVIEWED = 'You have already reviewed this clinic!',
 }
 
 export enum Direction {

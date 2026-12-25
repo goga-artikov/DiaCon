@@ -3,6 +3,7 @@ import { ObjectId } from 'mongoose';
 import { MemberAuthType, MemberStatus, MemberType } from '../../enums/member.enum';
 import { MeLiked } from '../like/like';
 import { MeFollowed } from '../follow/follow';
+import { Clinic } from '../clinic/clinic';
 
 @ObjectType()
 export class Member {
@@ -38,8 +39,8 @@ export class Member {
 	@Field(() => String, { nullable: true })
 	memberDesc?: string;
 
-	@Field(() => Int)
-	memberProperties!: number;
+	@Field(() => String, { nullable: true })
+	clinicId?: ObjectId;
 
 	@Field(() => Int)
 	memberArticles!: number;
@@ -90,6 +91,9 @@ export class Member {
 
 	@Field(() => [MeFollowed], { nullable: true })
 	meFollowed?: MeFollowed[];
+
+	@Field(() => Clinic, { nullable: true })
+	clinicData?: Clinic;
 }
 
 @ObjectType()

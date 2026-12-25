@@ -15,8 +15,6 @@ async function bootstrap() {
 	app.use(graphqlUploadExpress({ maxFileSize: 15000000, maxFiles: 10 }));
 	app.use('/uploads', express.static('./uploads'));
 
-	// Nest standart holatda socket.io bilan ishlaydi. Biz oddiy "ws" kutubxonasini ulaymiz.
-	// Port o'sha-o'sha: http://localhost:PORT_API/graphql va ws://localhost:PORT_API
 	app.useWebSocketAdapter(new WsAdapter(app));
 	await app.listen(process.env.PORT_API ?? 3000);
 }

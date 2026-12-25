@@ -9,25 +9,21 @@ import { WithoutGuard } from '../auth/guards/without.guard';
 import { AuthMember } from '../auth/decorators/authMember.decorator';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 
-// Misollarda: Goga (men, login qilgan) va Martin (boshqa odam)
 @Resolver()
 export class FollowResolver {
 	constructor(private readonly followService: FollowService) {}
 
-	// "Follow" tugmasi: Goga Martinga obuna bo'ladi
-	// AuthGuard — kim obuna bo'layotganini bilish uchun login shart
 	@UseGuards(AuthGuard)
 	@Mutation(() => Follower)
 	public async subscribe(
-		@Args('input') input: string, // Martinning id si (KIMGA obuna)
-		@AuthMember('_id') memberId: ObjectId, // Goganing id si (KIM obuna) — tokendan
+		@Args('input') input: string,
+		@AuthMember('_id') memberId: ObjectId,
 	): Promise<Follower> {
 		console.log('Mutation: subscribe');
-		const followingId = shapeIntoMongoObjectId(input); // string → ObjectId
+		const followingId = shapeIntoMongoObjectId(input);
 		return await this.followService.subscribe(memberId, followingId);
 	}
 
-	// "Unfollow" tugmasi: Goga Martindan obunani bekor qiladi
 	@UseGuards(AuthGuard)
 	@Mutation(() => Follower)
 	public async unsubscribe(
@@ -39,8 +35,6 @@ export class FollowResolver {
 		return await this.followService.unsubscribe(memberId, followingId);
 	}
 
-	// "Goga KIMLARNI kuzatyapti?" ro'yxati — profil sahifasidagi "Following" bo'limi
-	// WithoutGuard — hamma ko'ra oladi (login ixtiyoriy)
 	@UseGuards(WithoutGuard)
 	@Query(() => Followings)
 	public async getMemberFollowings(
@@ -49,11 +43,10 @@ export class FollowResolver {
 	): Promise<Followings> {
 		console.log('Query: getMemberFollowings');
 		const { followerId } = input.search;
-		input.search.followerId = shapeIntoMongoObjectId(followerId); // aggregation string'ni tanimaydi → ObjectId
+		input.search.followerId = shapeIntoMongoObjectId(followerId);
 		return await this.followService.getMemberFollowings(memberId, input);
 	}
 
-	// "Martinni KIMLAR kuzatyapti?" ro'yxati — profil sahifasidagi "Followers" bo'limi
 	@UseGuards(WithoutGuard)
 	@Query(() => Followers)
 	public async getMemberFollowers(

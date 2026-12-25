@@ -8,15 +8,17 @@ import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ViewModule } from '../view/view.module';
 import { LikeModule } from '../like/like.module';
+import { ClinicModule } from '../clinic/clinic.module';
 import FollowSchema from '../../schemas/Follow.model';
 
 @Module({
 	imports: [
 		MongooseModule.forFeature([{ name: 'Member', schema: MemberSchema }]),
-		MongooseModule.forFeature([{ name: 'Follow', schema: FollowSchema }]), // MemberService ichidagi checkSubscription (meFollowed) uchun Follow modeli
+		MongooseModule.forFeature([{ name: 'Follow', schema: FollowSchema }]),
 		AuthModule,
 		ViewModule,
 		LikeModule,
+		ClinicModule,
 	],
 	providers: [MemberResolver, MemberService, AuthGuard, RolesGuard],
 	exports: [MemberService],

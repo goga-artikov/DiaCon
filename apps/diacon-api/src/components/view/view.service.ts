@@ -4,10 +4,10 @@ import { Model, ObjectId } from 'mongoose';
 import { View } from '../../libs/dto/view/view';
 import { ViewInput } from '../../libs/dto/view/view.input';
 import { T } from '../../libs/types/common';
-import { OrdinaryInquiry } from '../../libs/dto/property/property.input';
-import { Properties } from '../../libs/dto/property/property';
+import { OrdinaryInquiry } from '../../libs/dto/clinic/clinic.input';
+import { Clinics } from '../../libs/dto/clinic/clinic';
+import { ClinicStatus } from '../../libs/enums/clinic.enum';
 import { ViewGroup } from '../../libs/enums/view.enum';
-import { lookupVisited } from '../../libs/config';
 
 @Injectable()
 export class ViewService {
@@ -27,42 +27,35 @@ export class ViewService {
 		return await this.viewModel.findOne(search).exec();
 	}
 
-	// GET VISITED — "MEN ko'rgan uylar".
-	// LikeService'dagi getFavoriteProperties bilan bir xil, faqat likes o'rniga views'dan boshlaymiz
-	public async getVisitedProperties(memberId: ObjectId, input: OrdinaryInquiry): Promise<Properties> {
+	public async getVisitedClinics(memberId: ObjectId, input: OrdinaryInquiry): Promise<Clinics> {
 		const { page, limit } = input;
-		const match: T = { viewGroup: ViewGroup.PROPERTY, memberId: memberId };
+		const match: T = { viewGroup: ViewGroup.CLINIC, memberId: memberId };
 
 		const data: T = await this.viewModel
 			.aggregate([
 				{ $match: match },
-				{ $sort: { updatedAt: -1 } }, // oxirgisi birinchi
+				{ $sort: { updatedAt: -1 } },
 				{
 					$lookup: {
-						from: 'properties',
-						localField: 'viewRefId', // view hujjatidagi uy id'si
-						foreignField: '_id', // uyning o'z id'si
-						as: 'visitedProperty',
+						from: 'clinics',
+						localField: 'viewRefId',
+						foreignField: '_id',
+						as: 'visitedClinic',
 					},
 				},
-				{ $unwind: '$visitedProperty' }, // [uy] → uy (bazadan butunlay o'chirilgan uy shu yerda tushib qoladi)
+				{ $unwind: '$visitedClinic' },
+				{ $match: { 'visitedClinic.clinicStatus': ClinicStatus.ACTIVE } },
 				{
 					$facet: {
-						list: [
-							{ $skip: (page - 1) * limit },
-							{ $limit: limit },
-							lookupVisited, // uyning egasi (agent) → visitedProperty.memberData
-							{ $unwind: '$visitedProperty.memberData' },
-						],
+						list: [{ $skip: (page - 1) * limit }, { $limit: limit }],
 						metaCounter: [{ $count: 'total' }],
 					},
 				},
 			])
 			.exec();
 
-		// view'lar ro'yxatidan faqat ichidagi uylarni ajratib olamiz
-		const result: Properties = { list: [], metaCounter: data[0].metaCounter };
-		result.list = data[0].list.map((ele) => ele.visitedProperty);
+		const result: Clinics = { list: [], metaCounter: data[0].metaCounter };
+		result.list = data[0].list.map((ele) => ele.visitedClinic);
 
 		return result;
 	}

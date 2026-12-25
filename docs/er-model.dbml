@@ -1,0 +1,441 @@
+// DiaCon — ER model (dbdiagram.io)
+//
+// Ranglar:
+//   ko'k    — kodda tayyor
+//   kulrang — faqat schema bor, API hali yo'q
+//   yashil  — keyingi bosqichda yoziladi
+//
+// ...RefId maydonlari (likes, views, comments, notifications) bir nechta jadvalga
+// qarashi mumkin: qaysi biriga ekanini ...Group aytadi. Shuning uchun ularda chiziq yo'q.
+
+Project DiaCon {
+  database_type: 'MongoDB'
+}
+
+// ==================== ENUMLAR ====================
+
+Enum MemberType {
+  USER [note: 'bemor']
+  DOCTOR [note: 'faqat ADMIN tayinlaydi']
+  ADMIN
+}
+
+Enum MemberStatus {
+  ACTIVE
+  BLOCK
+  DELETE
+}
+
+Enum MemberAuthType {
+  PHONE
+  EMAIL
+  TELEGRAM
+}
+
+Enum DiabetesType {
+  TYPE_1
+  TYPE_2
+  GESTATIONAL
+  PREDIABETES
+}
+
+Enum MeasureType {
+  FASTING [note: 'och qoringa']
+  BEFORE_MEAL
+  AFTER_MEAL
+  BEDTIME
+  RANDOM
+}
+
+Enum GlucoseLevel {
+  LOW
+  NORMAL
+  HIGH
+}
+
+Enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+Enum MealAnalysisStatus {
+  WAIT [note: 'rasm AI ga yuborildi']
+  DONE
+  FAILED
+}
+
+Enum ClinicType {
+  PUBLIC [note: 'davlat']
+  PRIVATE [note: 'xususiy']
+}
+
+Enum ClinicStatus {
+  ACTIVE
+  HOLD
+  DELETE
+}
+
+Enum ClinicLocation {
+  TASHKENT_CITY
+  TASHKENT
+  ANDIJAN
+  BUKHARA
+  FERGANA
+  JIZZAKH
+  KARAKALPAKSTAN
+  KASHKADARYA
+  KHOREZM
+  NAMANGAN
+  NAVOI
+  SAMARKAND
+  SIRDARYA
+  SURKHANDARYA
+}
+
+Enum BookingStatus {
+  PENDING [note: 'bemor yozildi']
+  CONFIRMED [note: 'shifokor tasdiqladi']
+  FINISHED
+  CANCELLED
+}
+
+Enum MessageStatus {
+  WAIT
+  READ
+}
+
+Enum NotificationType {
+  LIKE
+  COMMENT
+  BOOKING
+  MESSAGE
+  GLUCOSE_ALERT [note: 'qand chegaradan chiqdi']
+  GLUCOSE_REMINDER [note: 'bugun qand kiritilmadi']
+}
+
+Enum NotificationStatus {
+  WAIT
+  READ
+}
+
+Enum NotificationGroup {
+  MEMBER
+  ARTICLE
+  CLINIC
+  BOOKING
+  GLUCOSE
+}
+
+Enum TargetGroup {
+  MEMBER
+  ARTICLE
+  CLINIC
+}
+
+Enum CommentStatus {
+  ACTIVE
+  DELETE
+}
+
+Enum BoardArticleCategory {
+  FREE
+  RECOMMEND
+  NEWS
+  RECIPE
+}
+
+Enum BoardArticleStatus {
+  ACTIVE
+  DELETE
+}
+
+Enum NoticeCategory {
+  FAQ
+  TERMS
+  INQUIRY
+}
+
+Enum NoticeStatus {
+  HOLD
+  ACTIVE
+  DELETE
+}
+
+// ==================== FOYDALANUVCHI ====================
+
+Table members [headercolor: #2980B9] {
+  _id objectId [pk]
+  memberType MemberType [default: 'USER']
+  memberStatus MemberStatus [default: 'ACTIVE']
+  memberAuthType MemberAuthType [default: 'PHONE']
+  memberPhone string [unique, not null]
+  memberNick string [unique, not null]
+  memberPassword string [not null, note: 'bcrypt hash, select: false']
+  memberFullName string
+  memberImage string
+  memberAddress string
+  memberDesc string
+  clinicId objectId [note: 'faqat DOCTOR uchun: qaysi klinikada ishlaydi']
+  memberArticles int [default: 0]
+  memberFollowers int [default: 0]
+  memberFollowings int [default: 0]
+  memberPoints int [default: 0]
+  memberLikes int [default: 0]
+  memberViews int [default: 0]
+  memberComments int [default: 0]
+  memberRank int [default: 0]
+  memberWarnings int [default: 0]
+  memberBlocks int [default: 0]
+  deletedAt datetime
+  createdAt datetime
+  updatedAt datetime
+}
+
+Table healthProfiles [headercolor: #27AE60] {
+  _id objectId [pk]
+  memberId objectId [unique, not null, note: 'bemor, 1 ga 1']
+  doctorId objectId [note: 'bemor tanlagan shifokor. Kundalikni faqat shu shifokor ko`radi']
+  diabetesType DiabetesType [not null]
+  glucoseTargetMin float [not null, note: 'mmol/L']
+  glucoseTargetMax float [not null, note: 'mmol/L']
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    doctorId
+  }
+
+  Note: 'Tibbiy ma`lumot members`dan alohida: getMember ochiq API, bu esa yopiq'
+}
+
+// ==================== QAND VA OVQAT ====================
+
+Table glucoseLogs [headercolor: #27AE60] {
+  _id objectId [pk]
+  memberId objectId [not null]
+  glucoseValue float [not null, note: 'mmol/L']
+  glucoseLevel GlucoseLevel [not null, note: 'yozilayotganda profildagi chegaraga qarab hisoblanadi']
+  measureType MeasureType [not null]
+  glucoseNote string
+  measuredAt datetime [not null, note: 'o`lchangan vaqt, createdAt emas']
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (memberId, measuredAt)
+  }
+}
+
+Table meals [headercolor: #27AE60] {
+  _id objectId [pk]
+  memberId objectId [not null]
+  mealType MealType [not null]
+  mealImage string [not null]
+  analysisStatus MealAnalysisStatus [default: 'WAIT']
+  mealItems json [note: 'AI topgan ovqatlar: [{ name, grams, carbs }]. Hujjat ichida saqlanadi']
+  carbsMin float [note: 'AI taxmini, gramm']
+  carbsMax float [note: 'AI taxmini, gramm']
+  carbsConfirmed float [note: 'bemor tasdiqlagan yoki tuzatgan qiymat']
+  eatenAt datetime [not null]
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (memberId, eatenAt)
+  }
+}
+
+// ==================== KLINIKA VA BOOKING ====================
+
+Table clinics [headercolor: #2980B9] {
+  _id objectId [pk]
+  clinicType ClinicType [not null]
+  clinicStatus ClinicStatus [default: 'ACTIVE']
+  clinicLocation ClinicLocation [not null]
+  clinicAddress string [not null]
+  clinicTitle string [not null]
+  clinicPhone string [not null]
+  clinicPrice int [not null, note: 'ko`rik narxi, so`m']
+  clinicImages "string[]" [not null]
+  clinicDesc string
+  clinicViews int [default: 0]
+  clinicLikes int [default: 0]
+  clinicComments int [default: 0]
+  clinicRating float [default: 0, note: 'sharhlardagi commentRating o`rtachasi']
+  clinicRank int [default: 0, note: 'batch hisoblaydi']
+  memberId objectId [not null, note: 'qo`shgan ADMIN']
+  deletedAt datetime
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (clinicLocation, clinicTitle, clinicAddress) [unique]
+  }
+}
+
+Table bookings [headercolor: #27AE60] {
+  _id objectId [pk]
+  memberId objectId [not null, note: 'bemor']
+  doctorId objectId [not null]
+  clinicId objectId [not null]
+  bookingStatus BookingStatus [default: 'PENDING']
+  bookingAt datetime [not null, note: 'ko`rik boshlanish vaqti, 30 daqiqalik slot']
+  bookingReason string
+  doctorNote string
+  cancelledAt datetime
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (doctorId, bookingAt) [unique, note: 'partial: CANCELLED bundan mustasno. Bir vaqtga ikki bemor yozila olmaydi']
+    (memberId, bookingAt)
+  }
+}
+
+// ==================== ALOQA ====================
+
+Table messages [headercolor: #27AE60] {
+  _id objectId [pk]
+  senderId objectId [not null]
+  receiverId objectId [not null]
+  messageText string [not null]
+  messageStatus MessageStatus [default: 'WAIT']
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (senderId, receiverId, createdAt)
+  }
+
+  Note: 'Bemor va shifokor chati'
+}
+
+Table notifications [headercolor: #7F8C8D] {
+  _id objectId [pk]
+  notificationType NotificationType [not null]
+  notificationStatus NotificationStatus [default: 'WAIT']
+  notificationGroup NotificationGroup [not null]
+  notificationTitle string [not null]
+  notificationDesc string
+  notificationRefId objectId [note: 'qaysi obyekt ekanini notificationGroup aytadi']
+  authorId objectId [note: 'bo`sh bo`lsa, batch yuborgan']
+  receiverId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (receiverId, notificationStatus)
+  }
+}
+
+// ==================== IJTIMOIY QISM ====================
+
+Table comments [headercolor: #2980B9] {
+  _id objectId [pk]
+  commentStatus CommentStatus [default: 'ACTIVE']
+  commentGroup TargetGroup [not null]
+  commentContent string [not null]
+  commentRating int [note: '1-5, faqat CLINIC uchun']
+  commentRefId objectId [not null]
+  memberId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (memberId, commentRefId) [unique, note: 'partial: faqat ACTIVE va CLINIC. Bitta klinikaga bitta sharh']
+  }
+}
+
+Table likes [headercolor: #2980B9] {
+  _id objectId [pk]
+  likeGroup TargetGroup [not null]
+  likeRefId objectId [not null]
+  memberId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (memberId, likeRefId) [unique]
+  }
+}
+
+Table views [headercolor: #2980B9] {
+  _id objectId [pk]
+  viewGroup TargetGroup [not null]
+  viewRefId objectId [not null]
+  memberId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (memberId, viewRefId) [unique]
+  }
+}
+
+Table follows [headercolor: #2980B9] {
+  _id objectId [pk]
+  followingId objectId [not null, note: 'kuzatilayotgan']
+  followerId objectId [not null, note: 'kuzatayotgan']
+  createdAt datetime
+  updatedAt datetime
+
+  indexes {
+    (followingId, followerId) [unique]
+  }
+}
+
+Table boardArticles [headercolor: #2980B9] {
+  _id objectId [pk]
+  articleCategory BoardArticleCategory [not null]
+  articleStatus BoardArticleStatus [default: 'ACTIVE']
+  articleTitle string [not null]
+  articleContent string [not null]
+  articleImage string
+  articleLikes int [default: 0]
+  articleViews int [default: 0]
+  articleComments int [default: 0]
+  memberId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+}
+
+Table notices [headercolor: #7F8C8D] {
+  _id objectId [pk]
+  noticeCategory NoticeCategory [not null]
+  noticeStatus NoticeStatus [default: 'ACTIVE']
+  noticeTitle string [not null]
+  noticeContent string [not null]
+  memberId objectId [not null]
+  createdAt datetime
+  updatedAt datetime
+}
+
+// ==================== BOG'LANISHLAR ====================
+// "-" 1 ga 1,  ">" ko'pdan 1 ga
+
+Ref: healthProfiles.memberId - members._id
+Ref: healthProfiles.doctorId > members._id
+Ref: members.clinicId > clinics._id
+
+Ref: glucoseLogs.memberId > members._id
+Ref: meals.memberId > members._id
+
+Ref: clinics.memberId > members._id
+Ref: bookings.memberId > members._id
+Ref: bookings.doctorId > members._id
+Ref: bookings.clinicId > clinics._id
+
+Ref: messages.senderId > members._id
+Ref: messages.receiverId > members._id
+Ref: notifications.authorId > members._id
+Ref: notifications.receiverId > members._id
+
+Ref: comments.memberId > members._id
+Ref: likes.memberId > members._id
+Ref: views.memberId > members._id
+Ref: follows.followingId > members._id
+Ref: follows.followerId > members._id
+Ref: boardArticles.memberId > members._id
+Ref: notices.memberId > members._id

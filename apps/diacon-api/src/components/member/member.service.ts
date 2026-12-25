@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, InternalServerErrorException } from '@
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Member, Members } from '../../libs/dto/member/member';
-import { AgentsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
+import { DoctorsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
 import { Direction, Message } from '../../libs/enums/common.enum';
 import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
 import { AuthService } from '../auth/auth.service';
@@ -12,22 +12,21 @@ import { StatisticModifier, T } from '../../libs/types/common';
 import { ViewService } from '../view/view.service';
 import { ViewGroup } from '../../libs/enums/view.enum';
 import { LikeService } from '../like/like.service';
+import { ClinicService } from '../clinic/clinic.service';
 import { LikeInput } from '../../libs/dto/like/like.input';
 import { LikeGroup } from '../../libs/enums/like.enum';
 import { Follower, Following, MeFollowed } from '../../libs/dto/follow/follow';
-import { lookupAuthMemberLiked } from '../../libs/config';
+import { lookupAuthMemberLiked, lookupClinic, shapeIntoMongoObjectId } from '../../libs/config';
 
 @Injectable()
 export class MemberService {
 	constructor(
 		@InjectModel('Member') private readonly memberModel: Model<Member>,
-		// Follow modelini TO'G'RIDAN-TO'G'RI olamiz (FollowService orqali emas).
-		// Sababi: FollowModule allaqachon MemberModule'ni ishlatadi. Agar MemberModule ham FollowModule'ni
-		// ishlatsa — ikkalasi bir-birini kutib qoladi (circular dependency) va server ishga tushmaydi.
 		@InjectModel('Follow') private readonly followModel: Model<Follower | Following>,
 		private readonly authService: AuthService,
 		private readonly viewService: ViewService,
 		private readonly likeService: LikeService,
+		private readonly clinicService: ClinicService,
 	) {}
 
 	public async signup(input: MemberInput): Promise<Member> {
@@ -64,6 +63,8 @@ export class MemberService {
 	}
 
 	public async updateMember(memberId: ObjectId, input: MemberUpdate): Promise<Member> {
+		if (input.memberPassword) input.memberPassword = await this.authService.hashPassword(input.memberPassword);
+
 		const result: Member = await this.memberModel
 			.findOneAndUpdate(
 				{
@@ -98,55 +99,47 @@ export class MemberService {
 				targetMember.memberViews++;
 			}
 
-			// meLiked: "MEN shu memberga like bosganmanmi?" → frontend yurakchani qizil yoki bo'sh qiladi
-			// (faqat login qilganlarga — shu if(memberId) ichida; mehmon uchun meLiked bo'lmaydi)
 			const likeInput = { memberId: memberId, likeRefId: targetId, likeGroup: LikeGroup.MEMBER };
 			targetMember.meLiked = await this.likeService.checkLikeExistence(likeInput);
 
-			// meFollowed: "MEN shu odamni kuzatyapmanmi?" → frontend tugmani "Follow" yoki "Following" qiladi
 			targetMember.meFollowed = await this.checkSubscription(memberId, targetId);
+		}
+
+		if (targetMember.clinicId) {
+			targetMember.clinicData = await this.clinicService.findActiveClinic(targetMember.clinicId);
 		}
 
 		return targetMember;
 	}
 
-	// Goga (followerId) Martinni (followingId) kuzatyaptimi? — faqat TEKSHIRADI
-	// kuzatyapti → [{ ..., myFollowing: true }], yo'q → []
 	private async checkSubscription(followerId: ObjectId, followingId: ObjectId): Promise<MeFollowed[]> {
 		const result = await this.followModel.findOne({ followingId: followingId, followerId: followerId }).exec();
 		return result ? [{ followerId: followerId, followingId: followingId, myFollowing: true }] : [];
 	}
 
-	// LIKE TARGET MEMBER — 3 qadam:
-	//   1) member bormi va ACTIVE'mi? (yo'q narsaga like bosib bo'lmaydi)
-	//   2) LikeService.toggleLike → like qo'yadi yoki olib tashlaydi, +1 / -1 qaytaradi
-	//   3) shu +1 / -1 ni memberLikes hisoblagichiga qo'shamiz ($inc)
-	// Natija: yangilangan member (memberLikes soni bilan) frontendga qaytadi
 	public async likeTargetMember(memberId: ObjectId, likeRefId: ObjectId): Promise<Member> {
-		// 1) like bosilayotgan member bormi? (likeRefId = o'sha memberning _id si)
 		const target = await this.memberModel.findOne({ _id: likeRefId, memberStatus: MemberStatus.ACTIVE }).exec();
 		if (!target) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
 
 		const input: LikeInput = {
-			memberId: memberId, // KIM bosdi (tokendan — soxtalashtirib bo'lmaydi)
-			likeRefId: likeRefId, // KIMGA bosildi
+			memberId: memberId,
+			likeRefId: likeRefId,
 			likeGroup: LikeGroup.MEMBER,
 		};
 
-		// 2) toggle: oldin bosgan bo'lsa -1 (unlike), bosmagan bo'lsa +1 (like)
 		const modifier = await this.likeService.toggleLike(input);
-		// 3) o'sha memberning memberLikes soni += modifier
 		const result = await this.memberStatsEditor({ _id: likeRefId, targetKey: 'memberLikes', modifier: modifier });
 
 		if (!result) throw new InternalServerErrorException(Message.SOMETHING_WENT_WRONG);
-		return result; // yangilangan member (memberLikes bilan)
+		return result;
 	}
 
-	public async getAgents(memberId: ObjectId, input: AgentsInquiry): Promise<Members> {
-		const { text } = input.search;
-		const match: T = { memberType: MemberType.AGENT, memberStatus: MemberStatus.ACTIVE };
+	public async getDoctors(memberId: ObjectId, input: DoctorsInquiry): Promise<Members> {
+		const { clinicId, text } = input.search;
+		const match: T = { memberType: MemberType.DOCTOR, memberStatus: MemberStatus.ACTIVE };
 		const sort: T = { [input?.sort ?? 'createdAt']: input?.direction ?? Direction.DESC };
 
+		if (clinicId) match.clinicId = shapeIntoMongoObjectId(clinicId);
 		if (text) match.memberNick = { $regex: new RegExp(text, 'i') };
 		console.log('match:', match);
 
@@ -159,7 +152,9 @@ export class MemberService {
 						list: [
 							{ $skip: (input.page - 1) * input.limit },
 							{ $limit: input.limit },
-							lookupAuthMemberLiked(memberId), // MEN shu agentga like bosganmanmi? → meLiked
+							lookupAuthMemberLiked(memberId),
+							lookupClinic,
+							{ $unwind: { path: '$clinicData', preserveNullAndEmptyArrays: true } },
 						],
 						metaCounter: [{ $count: 'total' }],
 					},
@@ -199,6 +194,20 @@ export class MemberService {
 	}
 
 	public async updateMemberByAdmin(input: MemberUpdate): Promise<Member> {
+		const target = await this.memberModel.findById(input._id).exec();
+		if (!target) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+
+		const memberType = input.memberType ?? target.memberType;
+		if (memberType !== MemberType.DOCTOR) {
+			if (input.clinicId) throw new BadRequestException(Message.CLINIC_ONLY_FOR_DOCTOR);
+			input.clinicId = null;
+		} else if (input.clinicId) {
+			const clinic = await this.clinicService.findActiveClinic(input.clinicId);
+			if (!clinic) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+		}
+
+		if (input.memberPassword) input.memberPassword = await this.authService.hashPassword(input.memberPassword);
+
 		const result: Member = await this.memberModel.findOneAndUpdate({ _id: input._id }, input, { new: true }).exec();
 		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
 

@@ -55,9 +55,9 @@ const MemberSchema = new Schema({
 		type: String,
 	},
 
-	memberProperties: {
-		type: Number,
-		default: 0,
+	clinicId: {
+		type: Schema.Types.ObjectId,
+		ref: 'Clinic',
 	},
 
 	memberArticles: {

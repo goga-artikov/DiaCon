@@ -1,5 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsIn, IsNotEmpty, IsOptional, Length, Min } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsOptional, Length, Max, Min } from 'class-validator';
 import { ObjectId } from 'mongoose';
 import { CommentGroup } from '../../enums/comment.enum';
 import { Direction } from '../../enums/common.enum';
@@ -15,6 +15,13 @@ export class CommentInput {
 	@Length(1, 100)
 	@Field(() => String)
 	commentContent: string;
+
+	@IsOptional()
+	@IsInt()
+	@Min(1)
+	@Max(5)
+	@Field(() => Int, { nullable: true })
+	commentRating?: number;
 
 	@IsNotEmpty()
 	@Field(() => String)

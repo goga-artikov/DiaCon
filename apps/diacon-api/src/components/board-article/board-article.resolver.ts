@@ -21,19 +21,16 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 export class BoardArticleResolver {
 	constructor(private readonly boardArticleService: BoardArticleService) {}
 
-	// Maqola yozish: login qilgan HAR QANDAY member (USER ham, AGENT ham) → AuthGuard
-	// (property'da faqat AGENT edi → RolesGuard)
 	@UseGuards(AuthGuard)
 	@Mutation(() => BoardArticle)
 	public async createBoardArticle(
 		@Args('input') input: BoardArticleInput,
-		@AuthMember('_id') memberId: ObjectId, // muallif — tokendan, input'dan emas
+		@AuthMember('_id') memberId: ObjectId,
 	): Promise<BoardArticle> {
 		console.log('Mutation: createBoardArticle');
 		return await this.boardArticleService.createBoardArticle(memberId, input);
 	}
 
-	// Bitta maqola: hamma ko'ra oladi; login bo'lsa memberId keladi (view yozish uchun), bo'lmasa null
 	@UseGuards(WithoutGuard)
 	@Query(() => BoardArticle)
 	public async getBoardArticle(
@@ -41,11 +38,10 @@ export class BoardArticleResolver {
 		@AuthMember('_id') memberId: ObjectId,
 	): Promise<BoardArticle> {
 		console.log('Query: getBoardArticle');
-		const articleId = shapeIntoMongoObjectId(input); // string → ObjectId
+		const articleId = shapeIntoMongoObjectId(input);
 		return await this.boardArticleService.getBoardArticle(memberId, articleId);
 	}
 
-	// Maqolani tahrirlash yoki o'chirish (articleStatus: DELETE): faqat login qilgan muallif
 	@UseGuards(AuthGuard)
 	@Mutation(() => BoardArticle)
 	public async updateBoardArticle(
@@ -57,7 +53,6 @@ export class BoardArticleResolver {
 		return await this.boardArticleService.updateBoardArticle(memberId, input);
 	}
 
-	// Maqolalar ro'yxati: hamma ko'ra oladi
 	@UseGuards(WithoutGuard)
 	@Query(() => BoardArticles)
 	public async getBoardArticles(
@@ -68,9 +63,6 @@ export class BoardArticleResolver {
 		return await this.boardArticleService.getBoardArticles(memberId, input);
 	}
 
-	// LIKE / UNLIKE — bitta API ikkala ishni qiladi (toggle):
-	// 1-marta chaqirilsa like qo'yadi, 2-marta chaqirilsa olib tashlaydi.
-	// AuthGuard: faqat login qilganlar (kim bosganini bilishimiz kerak)
 	@UseGuards(AuthGuard)
 	@Mutation(() => BoardArticle)
 	public async likeTargetBoardArticle(
@@ -84,7 +76,6 @@ export class BoardArticleResolver {
 
 	/** ADMIN **/
 
-	// Admin: barcha statusdagi maqolalar (DELETE ham)
 	@Roles(MemberType.ADMIN)
 	@UseGuards(RolesGuard)
 	@Query(() => BoardArticles)
@@ -96,8 +87,6 @@ export class BoardArticleResolver {
 		return await this.boardArticleService.getAllBoardArticlesByAdmin(input);
 	}
 
-	// Admin: istalgan muallifning maqolasini yangilaydi
-	// @UseGuards(RolesGuard) shart! Usiz @Roles hech narsani tekshirmaydi
 	@Roles(MemberType.ADMIN)
 	@UseGuards(RolesGuard)
 	@Mutation(() => BoardArticle)
@@ -110,7 +99,6 @@ export class BoardArticleResolver {
 		return await this.boardArticleService.updateBoardArticleByAdmin(input);
 	}
 
-	// Admin: soft delete qilingan maqolani bazadan butunlay o'chiradi
 	@Roles(MemberType.ADMIN)
 	@UseGuards(RolesGuard)
 	@Mutation(() => BoardArticle)

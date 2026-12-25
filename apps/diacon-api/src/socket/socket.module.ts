@@ -3,7 +3,7 @@ import { SocketGateway } from './socket.gateway';
 import { AuthModule } from '../components/auth/auth.module';
 
 @Module({
-	imports: [AuthModule], // SocketGateway ichida AuthService (verifyToken) kerak
+	imports: [AuthModule],
 	providers: [SocketGateway],
 })
 export class SocketModule {}

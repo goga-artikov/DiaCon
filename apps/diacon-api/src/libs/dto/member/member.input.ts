@@ -1,7 +1,8 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsIn, IsNotEmpty, IsOptional, Length, Min } from 'class-validator';
+import { ObjectId } from 'mongoose';
 import { MemberAuthType, MemberStatus, MemberType } from '../../enums/member.enum';
-import { availableAgentSorts, availableMemberSorts } from '../../config';
+import { availableDoctorSorts, availableMemberSorts } from '../../config';
 import { Direction } from '../../enums/common.enum';
 
 @InputType()
@@ -19,10 +20,6 @@ export class MemberInput {
 	@IsNotEmpty()
 	@Field(() => String)
 	memberPhone!: string;
-
-	@IsOptional()
-	@Field(() => MemberType, { nullable: true })
-	memberType?: MemberType;
 
 	@IsOptional()
 	@Field(() => MemberAuthType, { nullable: true })
@@ -43,14 +40,18 @@ export class LoginInput {
 }
 
 @InputType()
-class AISearch {
+class DISearch {
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	clinicId?: ObjectId;
+
 	@IsOptional()
 	@Field(() => String, { nullable: true })
 	text?: string;
 }
 
 @InputType()
-export class AgentsInquiry {
+export class DoctorsInquiry {
 	@IsNotEmpty()
 	@Min(1)
 	@Field(() => Int)
@@ -62,7 +63,7 @@ export class AgentsInquiry {
 	limit: number;
 
 	@IsOptional()
-	@IsIn(availableAgentSorts)
+	@IsIn(availableDoctorSorts)
 	@Field(() => String, { nullable: true })
 	sort?: string;
 
@@ -71,8 +72,8 @@ export class AgentsInquiry {
 	direction?: Direction;
 
 	@IsNotEmpty()
-	@Field(() => AISearch)
-	search: AISearch;
+	@Field(() => DISearch)
+	search: DISearch;
 }
 
 @InputType()

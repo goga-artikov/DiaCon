@@ -14,6 +14,10 @@ export class MemberUpdate {
   memberType?: MemberType;
 
   @IsOptional()
+  @Field(() => String, { nullable: true })
+  clinicId?: ObjectId;
+
+  @IsOptional()
   @Field(() => MemberStatus, { nullable: true })
   memberStatus?: MemberStatus;
 

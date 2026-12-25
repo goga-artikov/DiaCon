@@ -11,7 +11,7 @@ registerEnumType(CommentStatus, {
 export enum CommentGroup {
 	MEMBER = 'MEMBER',
 	ARTICLE = 'ARTICLE',
-	PROPERTY = 'PROPERTY',
+	CLINIC = 'CLINIC',
 }
 registerEnumType(CommentGroup, {
 	name: 'CommentGroup',
